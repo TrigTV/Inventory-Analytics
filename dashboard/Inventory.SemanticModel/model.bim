@@ -1,0 +1,1130 @@
+{
+  "name": "Inventory",
+  "compatibilityLevel": 1600,
+  "model": {
+    "culture": "en-US",
+    "sourceQueryCulture": "en-US",
+    "defaultPowerBIDataSourceVersion": "powerBI_V3",
+    "tables": [
+      {
+        "name": "fact_inventory",
+        "columns": [
+          {
+            "name": "date",
+            "dataType": "dateTime",
+            "sourceColumn": "date",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "sku_id",
+            "dataType": "string",
+            "sourceColumn": "sku_id",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "warehouse_id",
+            "dataType": "string",
+            "sourceColumn": "warehouse_id",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "supplier_id",
+            "dataType": "string",
+            "sourceColumn": "supplier_id",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "units_sold",
+            "dataType": "int64",
+            "sourceColumn": "units_sold",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "on_hand_qty",
+            "dataType": "int64",
+            "sourceColumn": "on_hand_qty",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "lead_time_days",
+            "dataType": "int64",
+            "sourceColumn": "lead_time_days",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "reorder_point",
+            "dataType": "int64",
+            "sourceColumn": "reorder_point",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "order_qty",
+            "dataType": "int64",
+            "sourceColumn": "order_qty",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "unit_cost",
+            "dataType": "double",
+            "sourceColumn": "unit_cost",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "unit_price",
+            "dataType": "double",
+            "sourceColumn": "unit_price",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "demand_forecast",
+            "dataType": "double",
+            "sourceColumn": "demand_forecast",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "revenue",
+            "dataType": "double",
+            "sourceColumn": "revenue",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "cogs",
+            "dataType": "double",
+            "sourceColumn": "cogs",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "inventory_value",
+            "dataType": "double",
+            "sourceColumn": "inventory_value",
+            "summarizeBy": "none",
+            "isHidden": true
+          },
+          {
+            "name": "below_reorder",
+            "dataType": "int64",
+            "sourceColumn": "below_reorder",
+            "summarizeBy": "none",
+            "isHidden": true
+          }
+        ],
+        "partitions": [
+          {
+            "name": "fact_inventory",
+            "mode": "import",
+            "source": {
+              "type": "m",
+              "expression": [
+                "let",
+                "    Source = Csv.Document(File.Contents(DataFolder & \"/inventory_clean.csv\"), [Delimiter=\",\", Encoding=65001, QuoteStyle=QuoteStyle.Csv]),",
+                "    Headers = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),",
+                "    Selected = Table.SelectColumns(Headers, {\"date\", \"sku_id\", \"warehouse_id\", \"supplier_id\", \"units_sold\", \"on_hand_qty\", \"lead_time_days\", \"reorder_point\", \"order_qty\", \"unit_cost\", \"unit_price\", \"demand_forecast\", \"revenue\", \"cogs\", \"inventory_value\", \"below_reorder\"}),",
+                "    Typed = Table.TransformColumnTypes(Selected, {{\"date\", type date}, {\"sku_id\", type text}, {\"warehouse_id\", type text}, {\"supplier_id\", type text}, {\"units_sold\", Int64.Type}, {\"on_hand_qty\", Int64.Type}, {\"lead_time_days\", Int64.Type}, {\"reorder_point\", Int64.Type}, {\"order_qty\", Int64.Type}, {\"unit_cost\", type number}, {\"unit_price\", type number}, {\"demand_forecast\", type number}, {\"revenue\", type number}, {\"cogs\", type number}, {\"inventory_value\", type number}, {\"below_reorder\", Int64.Type}}, \"en-US\")",
+                "in Typed"
+              ]
+            }
+          }
+        ],
+        "measures": [
+          {
+            "name": "Capital Held",
+            "expression": "AVERAGEX ( VALUES ( dim_date[Date] ), CALCULATE ( SUM ( fact_inventory[inventory_value] ) ) )",
+            "displayFolder": "1 What",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0",
+            "description": "Inventory value on an average day (point in time, not summed across days)."
+          },
+          {
+            "name": "Reorder Point Capital",
+            "expression": "AVERAGEX ( VALUES ( dim_date[Date] ), CALCULATE ( SUMX ( fact_inventory, fact_inventory[reorder_point] * fact_inventory[unit_cost] ) ) )",
+            "displayFolder": "1 What",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0",
+            "description": "Value of stock held exactly at the current reorder points."
+          },
+          {
+            "name": "Capital Above Reorder Point",
+            "expression": "[Capital Held] - [Reorder Point Capital]",
+            "displayFolder": "1 What",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Share Above Reorder Point",
+            "expression": "DIVIDE ( [Capital Above Reorder Point], [Capital Held] )",
+            "displayFolder": "1 What",
+            "formatString": "0%"
+          },
+          {
+            "name": "Total COGS",
+            "expression": "SUM ( fact_inventory[cogs] )",
+            "displayFolder": "1 What",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Inventory Turnover",
+            "expression": "DIVIDE ( [Total COGS], [Capital Held] )",
+            "displayFolder": "1 What",
+            "formatString": "0.0\"x\""
+          },
+          {
+            "name": "Days of Inventory",
+            "expression": "DIVIDE ( [Capital Held] * DISTINCTCOUNT ( fact_inventory[date] ), [Total COGS] )",
+            "displayFolder": "1 What",
+            "formatString": "0.0"
+          },
+          {
+            "name": "Demand Units",
+            "expression": "SUM ( fact_inventory[units_sold] )",
+            "displayFolder": "1 What",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Fill Rate",
+            "expression": "DIVIDE ( SUMX ( fact_inventory, MIN ( fact_inventory[units_sold], fact_inventory[on_hand_qty] ) ), [Demand Units] )",
+            "displayFolder": "1 What",
+            "formatString": "0.0%",
+            "description": "Share of demand that stock on hand could cover."
+          },
+          {
+            "name": "Stockout Days",
+            "expression": "COUNTROWS ( FILTER ( fact_inventory, fact_inventory[units_sold] > fact_inventory[on_hand_qty] ) ) + 0",
+            "displayFolder": "1 What",
+            "formatString": "#,0",
+            "description": "SKU-warehouse days where demand exceeded stock on hand."
+          },
+          {
+            "name": "Reorder Trigger Rate",
+            "expression": "DIVIDE ( SUM ( fact_inventory[below_reorder] ), COUNTROWS ( fact_inventory ) )",
+            "displayFolder": "1 What",
+            "formatString": "0.0%",
+            "description": "Share of SKU-warehouse days at or below the reorder point."
+          },
+          {
+            "name": "Story What",
+            "expression": [
+              "VAR Service =",
+              "    IF (",
+              "        [Stockout Days] = 0,",
+              "        \"demand never exceeded stock on hand\",",
+              "        \"demand exceeded stock on \" & FORMAT ( [Stockout Days], \"#,0\" ) & \" SKU-days\"",
+              "    )",
+              "RETURN",
+              "    \"On an average day the business holds \" & FORMAT ( [Capital Held], \"$#,0\" )",
+              "        & \" of stock, \" & FORMAT ( [Days of Inventory], \"0\" ) & \" days of sales. The fill rate is \"",
+              "        & FORMAT ( [Fill Rate], \"0.0%\" ) & \" and \" & Service & \". Yet \"",
+              "        & FORMAT ( [Capital Above Reorder Point], \"$#,0\" ) & \" (\" & FORMAT ( [Share Above Reorder Point], \"0%\" )",
+              "        & \") sits above the reorder point all year, so the extra stock buys no extra service.\""
+            ],
+            "displayFolder": "1 What"
+          },
+          {
+            "name": "Avg Demand CV",
+            "expression": "AVERAGE ( dim_sku[Demand CV] )",
+            "displayFolder": "2 Why",
+            "formatString": "0.00",
+            "description": "Monthly demand standard deviation over mean, averaged across SKUs."
+          },
+          {
+            "name": "Predictable SKU Share",
+            "expression": "DIVIDE ( CALCULATE ( COUNTROWS ( dim_sku ), dim_sku[XYZ] = \"X\" ), COUNTROWS ( dim_sku ) )",
+            "displayFolder": "2 Why",
+            "formatString": "0%"
+          },
+          {
+            "name": "Forecast Bias",
+            "expression": "DIVIDE ( SUM ( fact_inventory[demand_forecast] ) - [Demand Units], [Demand Units] )",
+            "displayFolder": "2 Why",
+            "formatString": "+0.0%;-0.0%;0.0%"
+          },
+          {
+            "name": "Forecast Error",
+            "expression": "DIVIDE ( SUMX ( fact_inventory, ABS ( fact_inventory[demand_forecast] - fact_inventory[units_sold] ) ), [Demand Units] )",
+            "displayFolder": "2 Why",
+            "formatString": "0.0%",
+            "description": "Weighted absolute percentage error of the daily forecast."
+          },
+          {
+            "name": "Lead Time Variation",
+            "expression": "AVERAGE ( position_policy[Lead Time SD] )",
+            "displayFolder": "2 Why",
+            "formatString": "0.0",
+            "description": "Standard deviation of lead time within a lane, in days."
+          },
+          {
+            "name": "Avg On Hand",
+            "expression": "AVERAGE ( position_policy[Avg On Hand] )",
+            "displayFolder": "2 Why",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Current Reorder Point",
+            "expression": "AVERAGE ( position_policy[Current Reorder Point] )",
+            "displayFolder": "2 Why",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Modeled Reorder Point",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "RETURN",
+              "    AVERAGEX ( position_policy, position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] )"
+            ],
+            "displayFolder": "2 Why",
+            "formatString": "#,0",
+            "description": "Lead-time demand plus z times the standard deviation of lead-time demand."
+          },
+          {
+            "name": "Current Reorder Point Lead Time Correlation",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "VAR MeanX = AVERAGE ( position_policy[Lead Time] )",
+              "VAR MeanY = AVERAGEX ( position_policy, position_policy[Current Reorder Point] )",
+              "VAR Cov = SUMX ( position_policy, ( position_policy[Lead Time] - MeanX ) * ( position_policy[Current Reorder Point] - MeanY ) )",
+              "VAR SquaresX = SUMX ( position_policy, ( position_policy[Lead Time] - MeanX ) ^ 2 )",
+              "VAR SquaresY = SUMX ( position_policy, ( position_policy[Current Reorder Point] - MeanY ) ^ 2 )",
+              "RETURN",
+              "    DIVIDE ( Cov, SQRT ( SquaresX * SquaresY ) )"
+            ],
+            "displayFolder": "2 Why",
+            "formatString": "0.00"
+          },
+          {
+            "name": "Modeled Reorder Point Lead Time Correlation",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "VAR MeanX = AVERAGE ( position_policy[Lead Time] )",
+              "VAR MeanY = AVERAGEX ( position_policy, position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] )",
+              "VAR Cov = SUMX ( position_policy, ( position_policy[Lead Time] - MeanX ) * ( position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] - MeanY ) )",
+              "VAR SquaresX = SUMX ( position_policy, ( position_policy[Lead Time] - MeanX ) ^ 2 )",
+              "VAR SquaresY = SUMX ( position_policy, ( position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] - MeanY ) ^ 2 )",
+              "RETURN",
+              "    DIVIDE ( Cov, SQRT ( SquaresX * SquaresY ) )"
+            ],
+            "displayFolder": "2 Why",
+            "formatString": "0.00"
+          },
+          {
+            "name": "SKU Revenue",
+            "expression": "SUM ( fact_inventory[revenue] )",
+            "displayFolder": "2 Why",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Cumulative Revenue Share",
+            "expression": [
+              "VAR OwnRank = MAX ( dim_sku[Revenue Rank] )",
+              "RETURN",
+              "    DIVIDE (",
+              "        CALCULATE ( [SKU Revenue], REMOVEFILTERS ( dim_sku ), dim_sku[Revenue Rank] <= OwnRank ),",
+              "        CALCULATE ( [SKU Revenue], REMOVEFILTERS ( dim_sku ) )",
+              "    )"
+            ],
+            "displayFolder": "2 Why",
+            "formatString": "0%"
+          },
+          {
+            "name": "A-Class SKUs",
+            "expression": "CALCULATE ( COUNTROWS ( dim_sku ), dim_sku[ABC] = \"A\" )",
+            "displayFolder": "2 Why",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Story Why",
+            "expression": [
+              "VAR LeadText =",
+              "    IF (",
+              "        [Lead Time Variation] < 0.05,",
+              "        \"each lane's lead time never varies\",",
+              "        \"lead time varies by \" & FORMAT ( [Lead Time Variation], \"0.0\" ) & \" days within a lane\"",
+              "    )",
+              "RETURN",
+              "    \"Demand and supply do not explain the buffer. Demand is steady (CV \" & FORMAT ( [Avg Demand CV], \"0.00\" )",
+              "        & \"), the forecast is \" & FORMAT ( [Forecast Bias], \"+0.0%;-0.0%\" ) & \" off in total, and \" & LeadText",
+              "        & \". Reorder points should rise with lead time, but the current ones do not (correlation \"",
+              "        & FORMAT ( [Current Reorder Point Lead Time Correlation], \"0.00\" ) & \", against \"",
+              "        & FORMAT ( [Modeled Reorder Point Lead Time Correlation], \"0.00\" )",
+              "        & \" for the modeled policy). Short lanes carry stock for waits they never have, and with \"",
+              "        & [A-Class SKUs] & \" of \" & COUNTROWS ( dim_sku ) & \" SKUs in class A the fix is a rule, not a few items.\""
+            ],
+            "displayFolder": "2 Why"
+          },
+          {
+            "name": "Selected Service Level",
+            "expression": "SELECTEDVALUE ( service_level[Service Level], 0.95 )",
+            "displayFolder": "3 How",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "Selected z",
+            "expression": "SELECTEDVALUE ( service_level[z], 1.65 )",
+            "displayFolder": "3 How",
+            "formatString": "0.00"
+          },
+          {
+            "name": "Safety Stock Capital",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "RETURN",
+              "    SUMX ( position_policy, Z * position_policy[Lead-Time Demand SD] * position_policy[Unit Cost] )"
+            ],
+            "displayFolder": "3 How",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Reorder Point Change",
+            "expression": "[Modeled Reorder Point] - [Current Reorder Point]",
+            "displayFolder": "3 How",
+            "formatString": "+#,0;-#,0;0"
+          },
+          {
+            "name": "Capital Released",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "RETURN",
+              "    SUMX (",
+              "        position_policy,",
+              "        MAX ( 0, position_policy[Current Reorder Point] - ( position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] ) ) * position_policy[Unit Cost]",
+              "    )"
+            ],
+            "displayFolder": "3 How",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0",
+            "description": "Capital freed on lanes whose reorder point drops to the modeled level."
+          },
+          {
+            "name": "Capital Added",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "RETURN",
+              "    SUMX (",
+              "        position_policy,",
+              "        MAX ( 0, position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] - position_policy[Current Reorder Point] ) * position_policy[Unit Cost]",
+              "    )"
+            ],
+            "displayFolder": "3 How",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0",
+            "description": "Capital needed on lanes whose reorder point must rise."
+          },
+          {
+            "name": "Net Capital Change",
+            "expression": "[Capital Released] - [Capital Added]",
+            "displayFolder": "3 How",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Lanes To Lower",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "RETURN",
+              "    COUNTROWS ( FILTER ( position_policy, position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] < position_policy[Current Reorder Point] ) ) + 0"
+            ],
+            "displayFolder": "3 How",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Lanes To Raise",
+            "expression": "COUNTROWS ( position_policy ) - [Lanes To Lower]",
+            "displayFolder": "3 How",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Simulated Lost Units",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "RETURN",
+              "    SUMX (",
+              "        position_policy,",
+              "        VAR Shift = position_policy[Current Reorder Point] - ( position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] )",
+              "        VAR Sku = position_policy[sku_id]",
+              "        VAR Wh = position_policy[warehouse_id]",
+              "        RETURN",
+              "            SUMX (",
+              "                CALCULATETABLE ( fact_inventory, fact_inventory[sku_id] = Sku, fact_inventory[warehouse_id] = Wh ),",
+              "                MAX ( 0, fact_inventory[units_sold] - MAX ( 0, fact_inventory[on_hand_qty] - Shift ) )",
+              "            )",
+              "    )"
+            ],
+            "displayFolder": "3 How",
+            "formatString": "#,0",
+            "description": "Units 2024 demand could not have met if every lane ran at the modeled reorder point."
+          },
+          {
+            "name": "Simulated Stockout Days",
+            "expression": [
+              "VAR Z = [Selected z]",
+              "RETURN",
+              "    SUMX (",
+              "        position_policy,",
+              "        VAR Shift = position_policy[Current Reorder Point] - ( position_policy[Lead-Time Demand] + Z * position_policy[Lead-Time Demand SD] )",
+              "        VAR Sku = position_policy[sku_id]",
+              "        VAR Wh = position_policy[warehouse_id]",
+              "        RETURN",
+              "            SUMX (",
+              "                CALCULATETABLE ( fact_inventory, fact_inventory[sku_id] = Sku, fact_inventory[warehouse_id] = Wh ),",
+              "                IF ( fact_inventory[units_sold] > fact_inventory[on_hand_qty] - Shift, 1 )",
+              "            )",
+              "    )",
+              "+ 0"
+            ],
+            "displayFolder": "3 How",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Simulated Fill Rate",
+            "expression": "1 - DIVIDE ( [Simulated Lost Units], [Demand Units] )",
+            "displayFolder": "3 How",
+            "formatString": "0.00%"
+          },
+          {
+            "name": "Projected Capital Held",
+            "expression": "[Capital Held] - [Net Capital Change]",
+            "displayFolder": "3 How",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Projected Days of Inventory",
+            "expression": "DIVIDE ( [Projected Capital Held] * DISTINCTCOUNT ( fact_inventory[date] ), [Total COGS] )",
+            "displayFolder": "3 How",
+            "formatString": "0.0"
+          },
+          {
+            "name": "A-Class 99% Premium",
+            "expression": [
+              "CALCULATE (",
+              "    SUMX ( position_policy, ( 2.33 - 1.65 ) * position_policy[Lead-Time Demand SD] * position_policy[Unit Cost] ),",
+              "    dim_sku[ABC] = \"A\"",
+              ")"
+            ],
+            "displayFolder": "3 How",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0",
+            "description": "Extra safety-stock capital to lift A-class SKUs from 95% to 99% service."
+          },
+          {
+            "name": "SKUs",
+            "expression": "COUNTROWS ( dim_sku )",
+            "displayFolder": "3 How",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Story How",
+            "expression": [
+              "VAR Pilot = CALCULATE ( [Net Capital Change], dim_sku[ABC] = \"A\", dim_sku[Value Tier] = \"High value\" )",
+              "VAR PilotSkus = CALCULATE ( COUNTROWS ( dim_sku ), dim_sku[ABC] = \"A\", dim_sku[Value Tier] = \"High value\" )",
+              "RETURN",
+              "    \"At a \" & FORMAT ( [Selected Service Level], \"0.0%\" ) & \" service target, recomputing each reorder point from demand and lead time lowers \"",
+              "        & [Lanes To Lower] & \" lanes and raises \" & [Lanes To Raise] & \". That releases \"",
+              "        & FORMAT ( [Capital Released], \"$#,0\" ) & \", adds \" & FORMAT ( [Capital Added], \"$#,0\" ) & \" on long-lead lanes and nets \"",
+              "        & FORMAT ( [Net Capital Change], \"$#,0\" ) & \". Replaying 2024 with the new points keeps the fill rate at \"",
+              "        & FORMAT ( [Simulated Fill Rate], \"0.00%\" ) & \". Start with the \" & PilotSkus & \" A-class, high-value SKUs: they carry \"",
+              "        & FORMAT ( Pilot, \"$#,0\" ) & \" of the net release.\""
+            ],
+            "displayFolder": "3 How"
+          }
+        ]
+      },
+      {
+        "name": "dim_date",
+        "columns": [
+          {
+            "name": "Date",
+            "dataType": "dateTime",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Date]",
+            "formatString": "yyyy-mm-dd",
+            "isKey": true
+          },
+          {
+            "name": "Month Start",
+            "dataType": "dateTime",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Month Start]",
+            "formatString": "mmm yyyy",
+            "isHidden": true
+          },
+          {
+            "name": "Month",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Month]",
+            "sortByColumn": "Month Start"
+          },
+          {
+            "name": "Week Start",
+            "dataType": "dateTime",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Week Start]",
+            "formatString": "yyyy-mm-dd"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_date",
+            "mode": "import",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "VAR Days = CALENDAR ( MIN ( fact_inventory[date] ), MAX ( fact_inventory[date] ) )",
+                "RETURN",
+                "    ADDCOLUMNS (",
+                "        Days,",
+                "        \"Month Start\", DATE ( YEAR ( [Date] ), MONTH ( [Date] ), 1 ),",
+                "        \"Month\", FORMAT ( [Date], \"mmm yyyy\" ),",
+                "        \"Week Start\", [Date] - WEEKDAY ( [Date], 3 )",
+                "    )"
+              ]
+            }
+          }
+        ],
+        "dataCategory": "Time"
+      },
+      {
+        "name": "dim_sku",
+        "columns": [
+          {
+            "name": "sku_id",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[sku_id]"
+          },
+          {
+            "name": "Revenue",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Revenue]",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "COGS",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[COGS]",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Unit Cost",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Unit Cost]",
+            "formatString": "\"$\"#,0.00"
+          },
+          {
+            "name": "Capital Held",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Capital Held]",
+            "formatString": "\"$\"#,0;(\"$\"#,0);\"$\"0"
+          },
+          {
+            "name": "Demand CV",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Demand CV]",
+            "formatString": "0.000"
+          },
+          {
+            "name": "Revenue Rank",
+            "dataType": "int64",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Revenue Rank]",
+            "formatString": "0"
+          },
+          {
+            "name": "Cumulative Revenue Share",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Cumulative Revenue Share]",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "ABC",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[ABC]"
+          },
+          {
+            "name": "XYZ",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[XYZ]"
+          },
+          {
+            "name": "Value Tier",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Value Tier]"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_sku",
+            "mode": "import",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "VAR Skus =",
+                "    ADDCOLUMNS (",
+                "        DISTINCT ( fact_inventory[sku_id] ),",
+                "        \"@Revenue\", CALCULATE ( SUM ( fact_inventory[revenue] ) ),",
+                "        \"@COGS\", CALCULATE ( SUM ( fact_inventory[cogs] ) ),",
+                "        \"@UnitCost\", CALCULATE ( AVERAGE ( fact_inventory[unit_cost] ) ),",
+                "        \"@CapitalHeld\",",
+                "            CALCULATE (",
+                "                AVERAGEX ( VALUES ( fact_inventory[date] ), CALCULATE ( SUM ( fact_inventory[inventory_value] ) ) )",
+                "            ),",
+                "        \"@DemandCV\",",
+                "            VAR Monthly =",
+                "                CALCULATETABLE (",
+                "                    GROUPBY (",
+                "                        SELECTCOLUMNS (",
+                "                            fact_inventory,",
+                "                            \"@Month\", EOMONTH ( fact_inventory[date], 0 ),",
+                "                            \"@Units\", fact_inventory[units_sold]",
+                "                        ),",
+                "                        [@Month],",
+                "                        \"@Demand\", SUMX ( CURRENTGROUP (), [@Units] )",
+                "                    )",
+                "                )",
+                "            RETURN",
+                "                DIVIDE ( STDEVX.S ( Monthly, [@Demand] ), AVERAGEX ( Monthly, [@Demand] ) )",
+                "    )",
+                "VAR TotalRevenue = SUMX ( Skus, [@Revenue] )",
+                "VAR Ranked =",
+                "    ADDCOLUMNS (",
+                "        Skus,",
+                "        \"@Rank\", RANKX ( Skus, [@Revenue] ),",
+                "        \"@CumShare\",",
+                "            VAR Own = [@Revenue]",
+                "            RETURN",
+                "                DIVIDE ( SUMX ( FILTER ( Skus, [@Revenue] >= Own ), [@Revenue] ), TotalRevenue )",
+                "    )",
+                "-- Two-group k-means on unit cost: pick the cut that minimises within-group squared error",
+                "VAR Cuts =",
+                "    ADDCOLUMNS (",
+                "        SELECTCOLUMNS ( Skus, \"@Cut\", [@UnitCost] ),",
+                "        \"@SSE\",",
+                "            VAR Cut = [@Cut]",
+                "            VAR Low = FILTER ( Skus, [@UnitCost] < Cut )",
+                "            VAR High = FILTER ( Skus, [@UnitCost] >= Cut )",
+                "            VAR LowMean = AVERAGEX ( Low, [@UnitCost] )",
+                "            VAR HighMean = AVERAGEX ( High, [@UnitCost] )",
+                "            RETURN",
+                "                IF (",
+                "                    NOT ISEMPTY ( Low ),",
+                "                    SUMX ( Low, ( [@UnitCost] - LowMean ) ^ 2 ) + SUMX ( High, ( [@UnitCost] - HighMean ) ^ 2 )",
+                "                )",
+                "    )",
+                "VAR ValueCut = MINX ( TOPN ( 1, FILTER ( Cuts, NOT ISBLANK ( [@SSE] ) ), [@SSE], ASC ), [@Cut] )",
+                "RETURN",
+                "    SELECTCOLUMNS (",
+                "        Ranked,",
+                "        \"sku_id\", fact_inventory[sku_id],",
+                "        \"Revenue\", [@Revenue],",
+                "        \"COGS\", [@COGS],",
+                "        \"Unit Cost\", [@UnitCost],",
+                "        \"Capital Held\", [@CapitalHeld],",
+                "        \"Demand CV\", [@DemandCV],",
+                "        \"Revenue Rank\", [@Rank],",
+                "        \"Cumulative Revenue Share\", [@CumShare],",
+                "        \"ABC\", SWITCH ( TRUE (), [@CumShare] <= 0.8, \"A\", [@CumShare] <= 0.95, \"B\", \"C\" ),",
+                "        \"XYZ\", SWITCH ( TRUE (), [@DemandCV] <= 0.5, \"X\", [@DemandCV] <= 1, \"Y\", \"Z\" ),",
+                "        \"Value Tier\", IF ( [@UnitCost] >= ValueCut, \"High value\", \"Low value\" )",
+                "    )"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_warehouse",
+        "columns": [
+          {
+            "name": "warehouse_id",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[warehouse_id]"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_warehouse",
+            "mode": "import",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "SELECTCOLUMNS ( DISTINCT ( fact_inventory[warehouse_id] ), \"warehouse_id\", fact_inventory[warehouse_id] )"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "dim_supplier",
+        "columns": [
+          {
+            "name": "supplier_id",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[supplier_id]"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "dim_supplier",
+            "mode": "import",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "SELECTCOLUMNS ( DISTINCT ( fact_inventory[supplier_id] ), \"supplier_id\", fact_inventory[supplier_id] )"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "position_policy",
+        "columns": [
+          {
+            "name": "Lane",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Lane]"
+          },
+          {
+            "name": "sku_id",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[sku_id]",
+            "isHidden": true
+          },
+          {
+            "name": "warehouse_id",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[warehouse_id]",
+            "isHidden": true
+          },
+          {
+            "name": "supplier_id",
+            "dataType": "string",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[supplier_id]"
+          },
+          {
+            "name": "Unit Cost",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Unit Cost]",
+            "formatString": "\"$\"#,0.00"
+          },
+          {
+            "name": "Mean Daily Demand",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Mean Daily Demand]",
+            "formatString": "0.0"
+          },
+          {
+            "name": "Daily Demand SD",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Daily Demand SD]",
+            "formatString": "0.0"
+          },
+          {
+            "name": "Lead Time",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Lead Time]",
+            "formatString": "0"
+          },
+          {
+            "name": "Lead Time SD",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Lead Time SD]",
+            "formatString": "0.0"
+          },
+          {
+            "name": "Lead-Time Demand",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Lead-Time Demand]",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Lead-Time Demand SD",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Lead-Time Demand SD]",
+            "formatString": "#,0.0"
+          },
+          {
+            "name": "Current Reorder Point",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Current Reorder Point]",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Avg On Hand",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Avg On Hand]",
+            "formatString": "#,0"
+          },
+          {
+            "name": "Avg Order Qty",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Avg Order Qty]",
+            "formatString": "#,0"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "position_policy",
+            "mode": "import",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "VAR Lanes =",
+                "    ADDCOLUMNS (",
+                "        SUMMARIZE ( fact_inventory, fact_inventory[sku_id], fact_inventory[warehouse_id], fact_inventory[supplier_id] ),",
+                "        \"@UnitCost\", CALCULATE ( AVERAGE ( fact_inventory[unit_cost] ) ),",
+                "        \"@Demand\", CALCULATE ( AVERAGE ( fact_inventory[units_sold] ) ),",
+                "        \"@DemandSD\", CALCULATE ( STDEV.S ( fact_inventory[units_sold] ) ),",
+                "        \"@Lead\", CALCULATE ( AVERAGE ( fact_inventory[lead_time_days] ) ),",
+                "        \"@LeadSD\", CALCULATE ( STDEV.S ( fact_inventory[lead_time_days] ) ),",
+                "        \"@ReorderPoint\", CALCULATE ( AVERAGE ( fact_inventory[reorder_point] ) ),",
+                "        \"@OnHand\", CALCULATE ( AVERAGE ( fact_inventory[on_hand_qty] ) ),",
+                "        \"@OrderQty\", CALCULATE ( AVERAGE ( fact_inventory[order_qty] ), fact_inventory[order_qty] > 0 )",
+                "    )",
+                "RETURN",
+                "    SELECTCOLUMNS (",
+                "        Lanes,",
+                "        \"Lane\", fact_inventory[sku_id] & \" / \" & fact_inventory[warehouse_id],",
+                "        \"sku_id\", fact_inventory[sku_id],",
+                "        \"warehouse_id\", fact_inventory[warehouse_id],",
+                "        \"supplier_id\", fact_inventory[supplier_id],",
+                "        \"Unit Cost\", [@UnitCost],",
+                "        \"Mean Daily Demand\", [@Demand],",
+                "        \"Daily Demand SD\", [@DemandSD],",
+                "        \"Lead Time\", [@Lead],",
+                "        \"Lead Time SD\", [@LeadSD],",
+                "        \"Lead-Time Demand\", [@Demand] * [@Lead],",
+                "        \"Lead-Time Demand SD\", SQRT ( [@Lead] * [@DemandSD] ^ 2 + [@Demand] ^ 2 * [@LeadSD] ^ 2 ),",
+                "        \"Current Reorder Point\", [@ReorderPoint],",
+                "        \"Avg On Hand\", [@OnHand],",
+                "        \"Avg Order Qty\", [@OrderQty]",
+                "    )"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "name": "service_level",
+        "columns": [
+          {
+            "name": "Service Level",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[Service Level]",
+            "formatString": "0.0%"
+          },
+          {
+            "name": "z",
+            "dataType": "double",
+            "summarizeBy": "none",
+            "type": "calculatedTableColumn",
+            "isNameInferred": true,
+            "isDataTypeInferred": true,
+            "sourceColumn": "[z]",
+            "formatString": "0.00"
+          }
+        ],
+        "partitions": [
+          {
+            "name": "service_level",
+            "mode": "import",
+            "source": {
+              "type": "calculated",
+              "expression": [
+                "DATATABLE (",
+                "    \"Service Level\", DOUBLE,",
+                "    \"z\", DOUBLE,",
+                "    { { 0.90, 1.28 }, { 0.95, 1.65 }, { 0.975, 1.96 }, { 0.99, 2.33 }, { 0.995, 2.58 } }",
+                ")"
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "name": "74b77f9b-517d-5897-ac77-8652e91196c6",
+        "fromTable": "fact_inventory",
+        "fromColumn": "date",
+        "toTable": "dim_date",
+        "toColumn": "Date"
+      },
+      {
+        "name": "cee7e0a5-06e1-5f7e-b718-420caf1aeebe",
+        "fromTable": "fact_inventory",
+        "fromColumn": "sku_id",
+        "toTable": "dim_sku",
+        "toColumn": "sku_id"
+      },
+      {
+        "name": "bbb7f6db-fe2c-5bb3-8996-3d0aabb9a5d0",
+        "fromTable": "fact_inventory",
+        "fromColumn": "warehouse_id",
+        "toTable": "dim_warehouse",
+        "toColumn": "warehouse_id"
+      },
+      {
+        "name": "07be14d2-2d74-599a-83e2-796feaf4a7f1",
+        "fromTable": "fact_inventory",
+        "fromColumn": "supplier_id",
+        "toTable": "dim_supplier",
+        "toColumn": "supplier_id"
+      },
+      {
+        "name": "2248736a-96e0-5f79-8fe4-97da1f8f753b",
+        "fromTable": "position_policy",
+        "fromColumn": "sku_id",
+        "toTable": "dim_sku",
+        "toColumn": "sku_id"
+      },
+      {
+        "name": "035294eb-fb24-5e12-ba2f-40c3556ce85b",
+        "fromTable": "position_policy",
+        "fromColumn": "warehouse_id",
+        "toTable": "dim_warehouse",
+        "toColumn": "warehouse_id"
+      },
+      {
+        "name": "bd76bc44-e88e-5dd3-8847-0d58398970b2",
+        "fromTable": "position_policy",
+        "fromColumn": "supplier_id",
+        "toTable": "dim_supplier",
+        "toColumn": "supplier_id"
+      }
+    ],
+    "expressions": [
+      {
+        "name": "DataFolder",
+        "kind": "m",
+        "expression": "\"F:/Personal Project/Inventory Analystics/data_processed\" meta [IsParameterQuery=true, Type=\"Text\", IsParameterQueryRequired=true]"
+      }
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+# Generated database (rebuild via sql/build_and_run.py)
+inventory.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Large raw data (keep a copy locally; re-download from Kaggle if needed)
+# data_raw/*.csv
+
+# Power BI temp
+*.tmp
+
+# Power BI Desktop local cache and personal settings
+**/.pbi/cache.abf
+**/.pbi/localSettings.json
