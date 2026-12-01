@@ -16,6 +16,9 @@ through every part:
 > **This operation is chronically overstocked, not stockout-prone.** On-hand inventory (mean ≈ 400 units)
 > dwarfs daily demand (mean ≈ 20 units); demand never exceeds on-hand, so *true stockouts ≈ 0*. The money
 > problem is **~\$1.44M of inventory capital, of which ~\$523K sits permanently above the reorder point.**
+> The cause is reorder points that ignore supplier lead time. Recalculating them from demand variability and lead
+> time frees **~\$295K** without raising stockouts (replayed fill rate 99.99%), and the Power BI dashboard has a
+> service-level what-if so planners can test other service levels.
 
 The dataset is synthetic; where that shapes a result (flat ABC, uniform low variability, degenerate
 stockout flag) we say so explicitly rather than papering over it.
